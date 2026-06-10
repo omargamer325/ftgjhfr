@@ -1,0 +1,103 @@
+﻿  class MomApologyApp {
+    constructor() {
+      this.store = new ProgressStore();
+      this.toast = new ToastUI();
+      this.ui = {
+        toast: (m) => this.toast.show(m),
+        updateProgress: () => this.progressUI.update(),
+        renderTasks: () => this.tasksUI.render(),
+        showCelebration: () => this.celebration.show()
+      };
+      this.progressUI = new ProgressUI(this.store);
+      this.tasksUI = new TasksSidebarUI(this.store);
+      this.sectionNav = new SectionNavUI();
+      this.confetti = new ConfettiSystem();
+      this.celebration = new CelebrationUI(this.confetti);
+      this.music = new SadMusicEngine();
+      this.three = new ThreeBackground($('canvas3d'));
+      this.tasks = new TaskManager(this.store, this.ui);
+      this.sections = new SectionContentBuilder(this);
+      this.loading = new LoadingScreen();
+      this.intro = null;
+      this._vizRaf = 0;
+    }
+    init() {
+      this.loading.run(() => {
+        this.intro = new IntroEnvelope(this.tasks, this.store);
+        this._bindChrome();
+        this.sectionNav.build();
+        this.tasksUI.render();
+        this.progressUI.update();
+        this.sections.buildAll();
+        this.three.init();
+        this._setupScrollSpy();
+        this._setupRevealObserver();
+        this._restoreMusicProgress();
+      });
+    }
+    _bindChrome() {
+      $('tasksToggle')?.addEventListener('click', () => {
+        this.tasksUI.toggle(true);
+        this.store.data.tasksPanelOpened = true;
+        this.store.save();
+        this.tasks.complete('open_tasks');
+      });
+      $('closeSidebar')?.addEventListener('click', () => this.tasksUI.toggle(false));
+      $('musicToggle')?.addEventListener('click', () => this._toggleMusic());
+      this.music.onSecond = (s) => {
+        this.store.data.musicSeconds = Math.max(this.store.data.musicSeconds, s);
+        this.store.save();
+        if (s >= 30) this.tasks.complete('listen_music');
+      };
+    }
+    _toggleMusic() {
+      const playing = this.music.toggle();
+      this.tasks.complete('toggle_music');
+      $('musicToggle')?.classList.toggle('active', playing);
+      $('musicViz')?.classList.toggle('active', playing);
+      if (playing) this._runVisualizer(); else cancelAnimationFrame(this._vizRaf);
+    }
+    _runVisualizer() {
+      const viz = $('musicViz');
+      const bars = viz ? $$('.viz-bar', viz) : [];
+      const tick = () => {
+        const levels = this.music.getLevels();
+        bars.forEach((b, i) => { b.style.transform = 'scaleY(' + (0.2 + levels[i]) + ')'; });
+        if (this.music.playing) this._vizRaf = requestAnimationFrame(tick);
+      };
+      tick();
+    }
+    _restoreMusicProgress() {
+      if (this.store.data.musicSeconds >= 30) this.tasks.complete('listen_music');
+    }
+    _setupScrollSpy() {
+      const container = $('scrollContainer') || document;
+      const sections = SECTION_IDS.map(id => $('section-' + id)).filter(Boolean);
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach(en => {
+          if (en.isIntersecting) {
+            const id = en.target.dataset.section;
+            this.sectionNav.setActive(id);
+            this.tasks.markSection(id);
+          }
+        });
+      }, { root: null, threshold: 0.35 });
+      sections.forEach(s => obs.observe(s));
+    }
+    _setupRevealObserver() {
+      const nodes = $$('.section, .card-3d, .section-inner');
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach(en => { if (en.isIntersecting) en.target.classList.add('revealed'); });
+      }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
+      nodes.forEach(n => { n.classList.add('reveal-ready'); obs.observe(n); });
+    }
+  }
+
+  function bootstrap() {
+    const app = new MomApologyApp();
+    app.init();
+    window.MomApologyApp = app;
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootstrap);
+  else bootstrap();

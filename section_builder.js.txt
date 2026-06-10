@@ -1,0 +1,297 @@
+﻿  class SectionContentBuilder {
+    constructor(app) { this.app = app; }
+    mount(id, html) { const el = $('body-' + id); if (el) el.innerHTML = html; }
+    buildAll() {
+      this.buildHero();
+      this.buildApology();
+      this.buildWrong();
+      this.buildMemories();
+      this.buildCandles();
+      this.buildGallery();
+      this.buildPromises();
+      this.buildBlessings();
+      this.buildLetter();
+      this.buildHearts();
+      this.buildTimeline();
+      this.buildForgiveness();
+    }
+    buildHero() {
+      this.mount('hero', '<div class="hero-block"><div class="hero-avatar">👩‍👧</div><p class="hero-text">مرحباً يا أمي الغالية، هذه رحلة من الاعتذار والحب والذكريات.</p><button type="button" class="btn-soft" id="heroGo">ابدئي الرحلة ↓</button></div>');
+      const btn = $('heroGo');
+      if (btn) btn.addEventListener('click', () => {
+        const s = $('section-apology');
+        if (s) s.scrollIntoView({ behavior: 'smooth' });
+        this.app.tasks.complete('view_hero');
+      });
+    }
+    buildApology() {
+      this.mount('apology', '<div class="apology-box"><div id="apologyOut"></div><span class="typing-cursor" id="apologyCur">|</span></div>');
+      this._typeApology();
+    }
+    _typeApology() {
+      const box = $('apologyOut');
+      const cur = $('apologyCur');
+      const store = this.app.store;
+      let li = 0, ch = 0;
+      const step = () => {
+        if (li >= APOLOGY_LINES.length) {
+          if (cur) cur.style.display = 'none';
+          store.data.apologyRead = true;
+          store.save();
+          this.app.tasks.complete('read_apology');
+          return;
+        }
+        const line = APOLOGY_LINES[li];
+        if (ch <= line.length) {
+          box.innerHTML = APOLOGY_LINES.slice(0, li).map(l => '<p>' + l + '</p>').join('') + '<p>' + line.slice(0, ch) + '</p>';
+          ch++;
+          setTimeout(step, 34 + Math.random() * 45);
+        } else { li++; ch = 0; setTimeout(step, 380); }
+      };
+      if (store.data.apologyRead) {
+        box.innerHTML = APOLOGY_LINES.map(l => '<p>' + l + '</p>').join('');
+        if (cur) cur.style.display = 'none';
+        return;
+      }
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach(en => { if (en.isIntersecting) { obs.disconnect(); step(); } });
+      }, { threshold: 0.35 });
+      const sec = $('section-apology');
+      if (sec) obs.observe(sec);
+    }
+    buildWrong() {
+      const html = '<ul class="wrong-list">' + WRONG_ITEMS_DATA.map((it, i) => '<li class="wrong-row" data-i="' + i + '"><span>' + it.icon + '</span><p>' + it.text + '</p></li>').join('') + '</ul>';
+      this.mount('wrong', html);
+      const sec = $('section-wrong');
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach(en => { if (en.isIntersecting) { this.app.tasks.complete('view_wrong'); obs.disconnect(); } });
+      }, { threshold: 0.4 });
+      if (sec) obs.observe(sec);
+    }
+    buildMemories() {
+      const cards = MEMORIES_STATIC.map((m, i) => '<button type="button" class="memory-card" data-mem="' + i + '"><span class="mem-icon">' + m.icon + '</span><h4>' + m.title + '</h4><p class="mem-preview">' + m.text.slice(0, 28) + '...</p><p class="mem-full hidden">' + m.text + '</p></button>').join('');
+      this.mount('memories', '<div class="memories-grid" id="memGrid">' + cards + '</div><p class="mem-counter" id="memCounter">0 / 12</p>');
+      const grid = $('memGrid');
+      const counter = $('memCounter');
+      const store = this.app.store;
+      const refresh = () => {
+        const n = Object.keys(store.data.memoriesOpen).length;
+        if (counter) counter.textContent = n + ' / 12';
+        if (n >= 12) this.app.tasks.complete('discover_memories');
+      };
+      refresh();
+      if (grid) {
+        grid.addEventListener('click', (e) => {
+          const card = e.target.closest('.memory-card');
+          if (!card) return;
+          const id = card.dataset.mem;
+          card.classList.add('open');
+          card.querySelector('.mem-preview')?.classList.add('hidden');
+          card.querySelector('.mem-full')?.classList.remove('hidden');
+          if (!store.data.memoriesOpen[id]) { store.data.memoriesOpen[id] = true; store.save(); refresh(); }
+        });
+      }
+    }
+    buildCandles() {
+      const candles = [1, 2, 3, 4, 5].map(i => '<button type="button" class="candle" data-c="' + i + '" aria-label="شمعة ' + i + '"><span class="candle-body"></span><span class="candle-flame hidden"></span></button>').join('');
+      this.mount('candles', '<div class="candles-row" id="candlesRow">' + candles + '</div><p class="candle-msg" id="candleMsg">اضغطي على الشموع لإشعالها</p>');
+      const row = $('candlesRow');
+      const msg = $('candleMsg');
+      const store = this.app.store;
+      const msgs = ['دعاء من القلب...', 'نور المحبة...', 'سكينة ودفء...', 'شكراً يا أمي...', 'أحبكِ للأبد...'];
+      const lit = () => Object.keys(store.data.candlesLit).length;
+      const sync = () => {
+        $$('.candle', row).forEach(c => {
+          const id = c.dataset.c;
+          if (store.data.candlesLit[id]) { c.classList.add('lit'); c.querySelector('.candle-flame')?.classList.remove('hidden'); }
+        });
+        if (lit() >= 5) this.app.tasks.complete('light_candles');
+      };
+      sync();
+      if (row) row.addEventListener('click', (e) => {
+        const c = e.target.closest('.candle');
+        if (!c || c.classList.contains('lit')) return;
+        const id = c.dataset.c;
+        c.classList.add('lit');
+        c.querySelector('.candle-flame')?.classList.remove('hidden');
+        store.data.candlesLit[id] = true;
+        store.save();
+        if (msg) msg.textContent = msgs[lit() - 1] || '';
+        sync();
+      });
+    }
+    buildGallery() {
+      const slides = GALLERY_DATA.map((g, i) => '<div class="gallery-slide' + (i === 0 ? ' active' : '') + '" data-g="' + i + '" style="--rot:' + (i * 28) + 'deg"><div class="slide-card"><span class="slide-emoji">' + g.emoji + '</span><h4>' + g.title + '</h4><p>' + g.caption + '</p></div></div>').join('');
+      this.mount('gallery', '<div class="gallery-3d" id="gallery3d"><div class="gallery-track" id="galleryTrack">' + slides + '</div><div class="gallery-controls"><button type="button" id="galPrev">‹</button><button type="button" id="galNext">›</button></div><p class="gallery-index" id="galIndex">1 / ' + GALLERY_DATA.length + '</p></div>');
+      const track = $('galleryTrack');
+      const indexEl = $('galIndex');
+      const store = this.app.store;
+      let idx = 0;
+      const render = () => {
+        $$('.gallery-slide', track).forEach((s, i) => {
+          s.classList.toggle('active', i === idx);
+          s.style.transform = 'rotateY(' + ((i - idx) * 32) + 'deg) translateZ(140px)';
+        });
+        if (indexEl) indexEl.textContent = (idx + 1) + ' / ' + GALLERY_DATA.length;
+        store.data.gallerySeen[idx] = true;
+        store.save();
+        if (Object.keys(store.data.gallerySeen).length >= GALLERY_DATA.length) this.app.tasks.complete('view_gallery');
+      };
+      render();
+      $('galNext')?.addEventListener('click', () => { idx = (idx + 1) % GALLERY_DATA.length; render(); });
+      $('galPrev')?.addEventListener('click', () => { idx = (idx - 1 + GALLERY_DATA.length) % GALLERY_DATA.length; render(); });
+      let dragX = 0;
+      track?.addEventListener('pointerdown', (e) => { dragX = e.clientX; track.setPointerCapture(e.pointerId); });
+      track?.addEventListener('pointerup', (e) => {
+        const dx = e.clientX - dragX;
+        if (dx > 40) idx = (idx - 1 + GALLERY_DATA.length) % GALLERY_DATA.length;
+        if (dx < -40) idx = (idx + 1) % GALLERY_DATA.length;
+        render();
+      });
+    }
+    buildPromises() {
+      const items = PROMISES_DATA.map((p, i) => '<button type="button" class="promise-btn" data-p="' + i + '"><span class="promise-check"></span><span>' + p + '</span></button>').join('');
+      this.mount('promises', '<div class="promises-list" id="promisesBox">' + items + '</div>');
+      const box = $('promisesBox');
+      const store = this.app.store;
+      const sync = () => {
+        $$('.promise-btn', box).forEach(b => b.classList.toggle('done', !!store.data.promisesDone[b.dataset.p]));
+        if (Object.keys(store.data.promisesDone).length >= 5) this.app.tasks.complete('complete_promises');
+      };
+      sync();
+      box?.addEventListener('click', (e) => {
+        const b = e.target.closest('.promise-btn');
+        if (!b) return;
+        const id = b.dataset.p;
+        store.data.promisesDone[id] = !store.data.promisesDone[id];
+        if (!store.data.promisesDone[id]) delete store.data.promisesDone[id];
+        store.save();
+        sync();
+      });
+    }
+    buildBlessings() {
+      const cards = BLESSINGS_DATA.map((b, i) => '<button type="button" class="blessing-btn" data-b="' + i + '"><span>🤲</span><p>' + b + '</p></button>').join('');
+      this.mount('blessings', '<div class="blessings-grid" id="blessGrid">' + cards + '</div>');
+      const grid = $('blessGrid');
+      const store = this.app.store;
+      let readTimer = null;
+      const sec = $('section-blessings');
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach(en => {
+          if (en.isIntersecting) {
+            clearTimeout(readTimer);
+            readTimer = setTimeout(() => { store.data.blessingsRead = true; store.save(); this.app.tasks.complete('read_blessings'); }, 4500);
+          }
+        });
+      }, { threshold: 0.5 });
+      if (sec) obs.observe(sec);
+      const sync = () => {
+        if (Object.keys(store.data.blessingsClicked).length >= BLESSINGS_DATA.length) this.app.tasks.complete('click_blessings');
+      };
+      grid?.addEventListener('click', (e) => {
+        const b = e.target.closest('.blessing-btn');
+        if (!b) return;
+        b.classList.add('touched');
+        const id = b.dataset.b;
+        store.data.blessingsClicked[id] = true;
+        store.save();
+        sync();
+      });
+      sync();
+    }
+    buildLetter() {
+      this.mount('letter', '<div class="letter-paper" id="letterPaper"><pre id="letterPre"></pre><span class="typing-cursor" id="letterCur">|</span></div>');
+      const pre = $('letterPre');
+      const cur = $('letterCur');
+      const store = this.app.store;
+      let i = 0;
+      const step = () => {
+        if (i >= LETTER_TEXT.length) {
+          if (cur) cur.style.display = 'none';
+          store.data.letterDone = true;
+          store.save();
+          this.app.tasks.complete('type_letter');
+          return;
+        }
+        pre.textContent = LETTER_TEXT.slice(0, i);
+        i++;
+        setTimeout(step, 42 + Math.random() * 35);
+      };
+      if (store.data.letterDone) { pre.textContent = LETTER_TEXT; if (cur) cur.style.display = 'none'; return; }
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach(en => { if (en.isIntersecting) { obs.disconnect(); step(); } });
+      }, { threshold: 0.35 });
+      const sec = $('section-letter');
+      if (sec) obs.observe(sec);
+    }
+    buildHearts() {
+      this.mount('hearts', '<div class="hearts-game" id="heartsGame"><p>اضغطي على القلوب الطائرة 💕</p><div class="hearts-score" id="heartsScore">0 / 10</div></div>');
+      const game = $('heartsGame');
+      const scoreEl = $('heartsScore');
+      const layer = $('heartsLayer');
+      const store = this.app.store;
+      const update = () => {
+        if (scoreEl) scoreEl.textContent = store.data.heartsCollected + ' / 10';
+        if (store.data.heartsCollected >= 10) this.app.tasks.complete('collect_hearts');
+      };
+      update();
+      const spawn = () => {
+        if (!layer || store.data.heartsCollected >= 10) return;
+        const h = document.createElement('button');
+        h.type = 'button';
+        h.className = 'floating-heart';
+        h.textContent = '💕';
+        h.style.left = rand(5, 92) + '%';
+        h.style.top = rand(10, 75) + '%';
+        h.style.animationDuration = rand(3.5, 6.5) + 's';
+        h.addEventListener('click', () => {
+          h.remove();
+          store.data.heartsCollected++;
+          store.save();
+          update();
+        });
+        layer.appendChild(h);
+        setTimeout(() => h.remove(), 6500);
+      };
+      setInterval(spawn, 1100);
+      const sec = $('section-hearts');
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach(en => { if (en.isIntersecting) spawn(); });
+      }, { threshold: 0.2 });
+      if (sec) obs.observe(sec);
+    }
+    buildTimeline() {
+      const items = TIMELINE_DATA.map((t, i) => '<div class="timeline-node" data-t="' + i + '"><div class="tl-icon">' + t.icon + '</div><div class="tl-body"><h4>' + t.title + '</h4><p>' + t.desc + '</p></div></div>').join('');
+      this.mount('timeline', '<div class="timeline-wrap" id="timelineWrap">' + items + '</div>');
+      const wrap = $('timelineWrap');
+      const store = this.app.store;
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach(en => {
+          if (en.isIntersecting) {
+            const id = en.target.dataset.t;
+            store.data.timelineSeen[id] = true;
+            store.save();
+            if (Object.keys(store.data.timelineSeen).length >= TIMELINE_DATA.length) this.app.tasks.complete('view_timeline');
+          }
+        });
+      }, { threshold: 0.55 });
+      $$('.timeline-node', wrap).forEach(n => io.observe(n));
+    }
+    buildForgiveness() {
+      this.mount('forgiveness', '<div class="forgive-box"><h3>هل تسامحينني يا أمي؟</h3><p>قراركِ يعني لي الدنيا. أعدكِ أن أكون أفضل.</p><div class="forgive-actions"><button type="button" class="btn-forgive" id="btnForgive">سامحيني 💐</button><button type="button" class="btn-later" id="btnLater">لاحقاً</button></div></div>');
+      $('btnForgive')?.addEventListener('click', () => {
+        this.app.store.data.forgiven = true;
+        this.app.store.save();
+        this.app.tasks.complete('forgive_button');
+        this.app.ui.showCelebration();
+      });
+      $('btnLater')?.addEventListener('click', () => {
+        this.app.toast.show('سأنتظر بصبر حتى تكوني مستعدة');
+      });
+      const sec = $('section-forgiveness');
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach(en => { if (en.isIntersecting) this.app.tasks.complete('reach_forgiveness'); });
+      }, { threshold: 0.45 });
+      if (sec) obs.observe(sec);
+    }
+  }
